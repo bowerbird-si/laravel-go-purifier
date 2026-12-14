@@ -6,8 +6,15 @@ import (
 	"github.com/bowerbird-si/laravel-go-purifier"
 )
 
-// The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(purifier.Version != "")
-	// Output: true
+	p, err := purifier.New(purifier.DefaultConfig())
+	if err != nil {
+		panic(err)
+	}
+	out, err := p.Clean("<strong>Field notes</strong>", nil)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(out)
+	// Output: <p><strong>Field notes</strong></p>
 }

@@ -24,10 +24,17 @@ import (
 	"github.com/bowerbird-si/laravel-go-purifier"
 )
 
-// The quick start: the README shows this example, and CI runs it.
 func Example() {
-	fmt.Println(purifier.Version != "")
-	// Output: true
+	p, err := purifier.New(purifier.DefaultConfig())
+	if err != nil {
+		panic(err)
+	}
+	out, err := p.Clean("<strong>Field notes</strong>", nil)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Println(out)
+	// Output: <p><strong>Field notes</strong></p>
 }
 ```
 
@@ -62,7 +69,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/do
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-2 tests · 87 PHP fixtures (counted by `kit readme`)
+24 tests · 87 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
