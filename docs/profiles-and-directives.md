@@ -45,7 +45,7 @@ Every directive key is validated at compile time; unknown keys or mistyped value
 | `HTML.AllowedElements` | String list, `[]string`, `[]any`, or `map[string]bool` | Overrides allowed lowercase tag names. |
 | `HTML.AllowedAttributes` | String list, `[]string`, `[]any`, or `map[string]bool` | Overrides allowed attributes (`tag.attr`, `*.attr`, or bare `attr`). |
 | `HTML.Doctype` | `"HTML 4.01 Strict"`, `"HTML 4.01 Transitional"`, `"XHTML 1.0 Strict"`, `"XHTML 1.1"`, `"XHTML 1.0 Transitional"`, `"HTML5"` | Controls strict mode and void element serialization (`>` vs ` />`). |
-| `HTML.SafeIframe` | `bool` | Permits `<iframe>` elements; `src` is retained only when `URI.SafeIframeRegexp` matches (a rejected or missing `src` leaves an empty `<iframe></iframe>`). |
+| `HTML.SafeIframe` | `bool` | Permits `<iframe>` elements; `src` is retained only when `URI.SafeIframeRegexp` matches (a rejected or missing `src` leaves a source-less `<iframe>` element, retaining other allowed attributes such as `width` or `height`). |
 | `URI.SafeIframeRegexp` | Anchored Go RE2 regex string (optional `%...%` delimiters) or `nil` | Must start with `^` or `\A`, max 4,096 bytes. |
 | `URI.AllowedSchemes` | Subset of `http`, `https`, `mailto`, `ftp`, `nntp`, `news`, `tel` | Restricts explicit URI schemes; unknown schemes are rejected. |
 | `CSS.AllowedProperties` | String list, `[]string`, `[]any`, or `map[string]bool` | Restricts allowed inline CSS properties within the package's CSS grammar. |

@@ -45,7 +45,7 @@ var (
 
 // Clean sanitizes a UTF-8 body fragment with the compiled PHP policy equivalent.
 func (p *Policy) Clean(input string) (string, error) {
-	if p == nil {
+	if p == nil || !p.compiled {
 		return "", ErrMissingConfig
 	}
 	if len(input) > maxBytes {

@@ -486,6 +486,7 @@ func (d definitions) addAttribute(scope, attr, kind string, required bool, key s
 
 // Policy is a compiled, immutable equivalent of PHP's HTMLPurifier_Config and engine.
 type Policy struct {
+	compiled                                             bool
 	elements, attributes                                 stringSet
 	definitions                                          definitions
 	strict, bareVoid, paragraph, removeEmpty, safeIframe bool
@@ -504,7 +505,7 @@ func CompilePolicy(directives DirectiveMap) (*Policy, error) {
 }
 
 func compilePolicy(directives DirectiveMap, defs definitions) (*Policy, error) {
-	p := &Policy{definitions: defs, schemes: allowedSchemes}
+	p := &Policy{compiled: true, definitions: defs, schemes: allowedSchemes}
 	if allowed, exists := directives["HTML.Allowed"]; exists {
 		text, ok := allowed.(string)
 		if !ok {

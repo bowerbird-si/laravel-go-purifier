@@ -476,26 +476,63 @@ func TestOrderedObjectJSONRejectsCycles(t *testing.T) {
 func TestAutoParagraphRespectsNodeBudget(t *testing.T) {
 	p := mustPurifier(t, DefaultConfig())
 	// Plain text with thousands of blank-line-separated paragraphs starts as a
-	// single DOM text node; autoParagraph must enforce the node budget before
-	// building an unbounded paragraph tree.
+	// single DOM text node. Call sanitizeHTML directly (pass 1 only, before any
+	// second-pass re-parse) and autoParagraph directly so the test proves the
+	// formatter stops when the node budget is exhausted rather than relying on
+	// a later pass or serializer check.
 	input := strings.Repeat("a\n\n", 5000)
-	if _, err := p.Clean(input, nil); !errors.Is(err, ErrResourceLimit) {
-		t.Fatalf("autoParagraph node budget: got %v, want ErrResourceLimit", err)
+	if _, err := sanitizeHTML(p.DefaultPolicy(), input); !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("sanitizeHTML first-pass autoParagraph budget: got %v, want ErrResourceLimit", err)
+	}
+	root := &cleanNode{block: true, children: []*cleanNode{{text: []string{input}}}}
+	if err := autoParagraph(root); !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("autoParagraph direct node budget: got %v, want ErrResourceLimit", err)
+	}
+	if len(root.children) > maxNodes {
+		t.Fatalf("autoParagraph exceeded maxNodes: got %d children", len(root.children))
 	}
 }
 
 func TestCleanValueReservesBudgetBeforeAllocating(t *testing.T) {
 	p := mustPurifier(t, DefaultConfig())
-	// A self-referential slice must exhaust the shared budget without reserving
-	// the full slice length at every depth level.
+	policy := p.DefaultPolicy()
+
+	// Upfront reservation rejects slices, maps, and OrderedObject before
+	// allocating or visiting entries when len(collection) exceeds budget.
+	budget := 5
+	if _, err := cleanValue(policy, []any{1, 2, 3, 4, 5, 6}, true, 0, &budget); !errors.Is(err, ErrResourceLimit) || budget != 5 {
+		t.Fatalf("slice upfront reservation: err=%v budget=%d, want ErrResourceLimit and budget=5", err, budget)
+	}
+	budget = 5
+	bigMap := map[string]any{"a": 1, "b": 2, "c": 3, "d": 4, "e": 5, "f": 6}
+	if _, err := cleanValue(policy, bigMap, true, 0, &budget); !errors.Is(err, ErrResourceLimit) || budget != 5 {
+		t.Fatalf("map upfront reservation: err=%v budget=%d, want ErrResourceLimit and budget=5", err, budget)
+	}
+	budget = 5
+	bigObj := OrderedObject{{"a", 1}, {"b", 2}, {"c", 3}, {"d", 4}, {"e", 5}, {"f", 6}}
+	if _, err := cleanValue(policy, bigObj, true, 0, &budget); !errors.Is(err, ErrResourceLimit) || budget != 5 {
+		t.Fatalf("OrderedObject upfront reservation: err=%v budget=%d, want ErrResourceLimit and budget=5", err, budget)
+	}
+
+	// Nested reservation debits outer slots (4) before recursing, so inner child
+	// needing 3 fails immediately against the remaining budget (1) without
+	// double-reserving the parent's slots.
+	budget = 5
+	nestedSlice := []any{make([]any, 3), nil, nil, nil}
+	if _, err := cleanValue(policy, nestedSlice, true, 0, &budget); !errors.Is(err, ErrResourceLimit) || budget != 1 {
+		t.Fatalf("nested slice upfront reservation: err=%v budget=%d, want ErrResourceLimit and budget=1", err, budget)
+	}
+	budget = 5
+	nestedObj := OrderedObject{{"a", make([]any, 3)}, {"b", nil}, {"c", nil}, {"d", nil}}
+	if _, err := cleanValue(policy, nestedObj, true, 0, &budget); !errors.Is(err, ErrResourceLimit) || budget != 0 {
+		t.Fatalf("nested OrderedObject upfront reservation: err=%v budget=%d, want ErrResourceLimit and budget=0", err, budget)
+	}
+
+	// Self-referential slice fails closed cleanly through the public API.
 	cycle := make([]any, 16384)
 	cycle[0] = cycle
 	if _, err := p.CleanValue(cycle, nil); !errors.Is(err, ErrResourceLimit) {
 		t.Fatalf("cyclic slice: got %v, want ErrResourceLimit", err)
-	}
-	nested := []any{make([]any, 600000), make([]any, 600000)}
-	if _, err := p.CleanValue(nested, nil); !errors.Is(err, ErrResourceLimit) {
-		t.Fatalf("oversized sibling slices: got %v, want ErrResourceLimit", err)
 	}
 }
 
@@ -523,8 +560,11 @@ func TestNilAndZeroReceiversFailClosed(t *testing.T) {
 		}
 	}
 	var nilPolicy *Policy
-	if _, err := nilPolicy.Clean("Oak"); !errors.Is(err, ErrMissingConfig) {
-		t.Fatalf("Clean on nil policy = %v, want ErrMissingConfig", err)
+	var zeroPolicy Policy
+	for _, p := range []*Policy{nilPolicy, &zeroPolicy} {
+		if _, err := p.Clean("Oak"); !errors.Is(err, ErrMissingConfig) {
+			t.Fatalf("Clean on nil/zero policy = %v, want ErrMissingConfig", err)
+		}
 	}
 }
 
