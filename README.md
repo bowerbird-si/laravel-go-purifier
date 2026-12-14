@@ -1,7 +1,7 @@
 # laravel-go-purifier
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-purifier/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-purifier/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%2087%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-purifier/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-purifier/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2087%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Independent Go implementation of the behaviour of [`mews/purifier`](https://github.com/mewebstudio/Purifier) for sanitizing rich-text
@@ -38,7 +38,8 @@ func Example() {
 }
 ```
 
-The same code is in [`example_test.go`](example_test.go); CI compiles it, and runs it when it has an `// Output:` line.
+The standalone example runs in CI. The [Laravel for Go route example](laravelpurifier/example_test.go)
+shows how to register the purifier and clean HTML from a request context.
 
 ## PHP parity
 
@@ -47,16 +48,39 @@ Follows [mews/purifier](https://github.com/mewebstudio/Purifier) 3.4.4 (commit `
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| partial | 57 | 0 | 0 | 57 | 87 | 2026-12-14 |
+| full | 57 | 46 | 11 | 0 | 87 | 2026-12-14 |
 
 Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/parity.toml), with the tests that cover it or the reason it differs.
 <!-- /kit:parity -->
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+- **Laravel configuration publication.** Set options in the package's configure callbacks or through
+  `PURIFIER_*` environment variables. Laravel for Go has no PHP configuration file to publish.
+- **Lumen boot.** The adapter integrates with Laravel for Go. PHP Lumen boot hooks are outside its scope.
+- **Package discovery.** Register `laravelpurifier.New()` in `laravel.Options.Packages`. Composer
+  auto-discovery applies to PHP applications.
+- **`youtube` profile.** Go checks the exact YouTube or Vimeo embed host and path boundary. A
+  lookalike hostname cannot inherit permission.
+- **Cache directory.** Go compiles definitions in memory. PHP's `cachePath` setting has no effect.
+- **Cache permissions.** No serializer cache files are written, so PHP's `cacheFileMode` has no effect.
+- **Custom definitions.** Go validates `id`, `rev`, and the optional `debug` flag before compiling the
+  supported custom elements and attributes in memory. The metadata has no effect on a disk cache.
+- **Custom elements.** Use lowercase ASCII names with a hyphen, the `Block` or `Inline` category,
+  and the `Flow` or `Inline` child model. Elements can inherit `Common` attributes or use an empty
+  attribute collection. Inline declarations use the same validators as custom attributes.
+- **Custom attributes.** Go supports `Text` (including `CDATA`), `Integer`, `Bool`, and `Enum` for
+  `data-*`, `aria-*`, eligible custom-element attributes, and an enum for anchor `target`.
+- **URI schemes.** An HTTPS-only policy strips explicit HTTP links. Relative and network-path
+  references are evaluated according to the attribute.
+- **Active markup.** Go drops blocked object and iframe elements together with their fallback text.
 
 ## Installation and configuration
+
+Register `laravelpurifier.New()` to use the purifier in a Laravel for Go app. The adapter reads
+`PURIFIER_ENCODING`, `PURIFIER_FINALIZE`, and `PURIFIER_IGNORE_NON_STRINGS` before applying any
+configure callbacks. Use `laravelpurifier.Config.Purifier` to configure named profiles and other
+core settings in those callbacks.
 
 See the [guide](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/docs/index.md).
 
@@ -65,11 +89,11 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/do
 <!-- kit:compatibility -->
 | Module | Framework | Lowest supported | Latest tested | Go |
 | --- | --- | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-purifier` | none | — | — | 1.27 |
+| `github.com/bowerbird-si/laravel-go-purifier` | `go.laravel.com` v0.3.0 | v0.3.0 | v0.3.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-24 tests · 87 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
+35 tests · 87 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
