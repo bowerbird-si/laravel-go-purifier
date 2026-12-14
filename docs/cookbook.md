@@ -43,6 +43,7 @@ package example
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/bowerbird-si/laravel-go-purifier"
 )
@@ -56,15 +57,21 @@ func cleanEmbeds() error {
 
 	valid := `<iframe src="https://www.youtube.com/embed/demo123"></iframe>`
 	out, err := p.Clean(valid, youtube)
-	if err != nil || out != valid {
+	if err != nil {
 		return err
+	}
+	if out != valid {
+		return fmt.Errorf("got %q, want %q", out, valid)
 	}
 
 	// Lookalike hostnames lose their src attribute.
 	spoofed := `<iframe src="https://www.youtube.com.evil.example/embed/demo123"></iframe>`
 	out, err = p.Clean(spoofed, youtube)
-	if err != nil || out != "<iframe></iframe>" {
+	if err != nil {
 		return err
+	}
+	if out != "<iframe></iframe>" {
+		return fmt.Errorf("got %q, want empty iframe", out)
 	}
 
 	// Unanchored patterns fail policy compilation explicitly.
@@ -73,7 +80,7 @@ func cleanEmbeds() error {
 		"URI.SafeIframeRegexp": `player\.example\.test`,
 	}))
 	if !errors.Is(err, purifier.ErrInvalidIframePattern) {
-		return err
+		return fmt.Errorf("got %v, want ErrInvalidIframePattern", err)
 	}
 
 	// Anchored pattern allows only the matching embed prefix.
@@ -83,8 +90,11 @@ func cleanEmbeds() error {
 	})
 	frame := `<iframe src="https://player.example.test/embed/clip"></iframe>`
 	out, err = p.Clean(frame, custom)
-	if err != nil || out != frame {
+	if err != nil {
 		return err
+	}
+	if out != frame {
+		return fmt.Errorf("got %q, want %q", out, frame)
 	}
 	return nil
 }
@@ -215,7 +225,6 @@ import (
 )
 
 func blogOptions() laravel.Options {
-	onWrite := laravelpurifier.NewCleanHtmlInput(purifier.SelectProfile("notes"))
 	return laravel.Options{
 		Packages: []laravel.Package{
 			laravelpurifier.New(func(cfg *laravelpurifier.Config) {
@@ -234,11 +243,16 @@ func blogOptions() laravel.Options {
 					if err := r.JSONInto(&body); err != nil {
 						return web.Fail(err)
 					}
-					if body.Profile != "" && !laravelpurifier.HasProfile(r.Context(), body.Profile) {
-						resp := web.Text("unknown profile")
-						resp.Status = http.StatusUnprocessableEntity
-						return resp
+					var sel *purifier.PolicySelector
+					if body.Profile != "" {
+						if !laravelpurifier.HasProfile(r.Context(), body.Profile) {
+							resp := web.Text("unknown profile")
+							resp.Status = http.StatusUnprocessableEntity
+							return resp
+						}
+						sel = purifier.SelectProfile(body.Profile)
 					}
+					onWrite := laravelpurifier.NewCleanHtmlInput(sel)
 					cleaned, err := onWrite.SetContext(r.Context(), body.HTML)
 					if err != nil {
 						if errors.Is(err, purifier.ErrResourceLimit) || errors.Is(err, purifier.ErrUnstableFragment) {

@@ -55,10 +55,17 @@ func New(cfg *Config) (*Purifier, error) {
 }
 
 // HasProfile checks for an exact, nonempty name under PHP's settings.
-func (p *Purifier) HasProfile(name string) bool { return name != "" && p.profiles[name] != nil }
+func (p *Purifier) HasProfile(name string) bool {
+	return p != nil && name != "" && p.profiles[name] != nil
+}
 
 // DefaultPolicy returns the stable default policy, like PHP's getInstance.
-func (p *Purifier) DefaultPolicy() *Policy { return p.defaultPolicy }
+func (p *Purifier) DefaultPolicy() *Policy {
+	if p == nil {
+		return nil
+	}
+	return p.defaultPolicy
+}
 
 // Clean sanitizes a UTF-8 body fragment, like PHP's scalar Purifier::clean.
 // Pass nil for the application default.
@@ -71,6 +78,9 @@ func (p *Purifier) Clean(input string, sel *PolicySelector) (string, error) {
 }
 
 func (p *Purifier) policy(sel *PolicySelector) (*Policy, error) {
+	if p == nil || p.config == nil || p.defaultPolicy == nil {
+		return nil, ErrMissingConfig
+	}
 	switch {
 	case sel == nil:
 		return p.defaultPolicy, nil
@@ -94,6 +104,9 @@ func (p *Purifier) CleanValue(input any, sel *PolicySelector) (any, error) {
 		return nil, err
 	}
 	budget := maxBytes
+	if !debit(&budget, 1) {
+		return nil, ErrResourceLimit
+	}
 	return cleanValue(policy, input, p.config.ignoreNonStrings, 0, &budget)
 }
 
@@ -101,6 +114,9 @@ func (p *Purifier) CleanValue(input any, sel *PolicySelector) (any, error) {
 // with an explicit selector. For example, use SelectDefault() to edit the default
 // directives for a single call when finalize is disabled.
 func (p *Purifier) CleanWithHook(input any, sel *PolicySelector, hook func(*PolicyEditor) error) (any, error) {
+	if p == nil || p.config == nil || p.defaultPolicy == nil {
+		return nil, ErrMissingConfig
+	}
 	if sel == nil || hook == nil {
 		return p.CleanValue(input, sel)
 	}
@@ -125,11 +141,14 @@ func (p *Purifier) CleanWithHook(input any, sel *PolicySelector, hook func(*Poli
 		return nil, err
 	}
 	budget := maxBytes
+	if !debit(&budget, 1) {
+		return nil, ErrResourceLimit
+	}
 	return cleanValue(policy, input, p.config.ignoreNonStrings, 0, &budget)
 }
 
 func debit(budget *int, n int) bool {
-	if n > *budget {
+	if n < 0 || n > *budget {
 		return false
 	}
 	*budget -= n
@@ -137,15 +156,17 @@ func debit(budget *int, n int) bool {
 }
 
 func cleanValue(policy *Policy, input any, ignore bool, depth int, budget *int) (any, error) {
-	if depth > maxDepth || !debit(budget, 1) {
+	if depth > maxDepth {
 		return nil, ErrResourceLimit
 	}
 	switch v := input.(type) {
 	case []any:
-		if len(v) > *budget {
+		// Reserve one unit per child slot before allocating so nested or
+		// cyclic slices cannot reserve the same remaining budget twice.
+		if !debit(budget, len(v)) {
 			return nil, ErrResourceLimit
 		}
-		out := make([]any, 0, len(v))
+		out := make([]any, 0, min(len(v), 64))
 		for _, item := range v {
 			cleaned, err := cleanValue(policy, item, ignore, depth+1, budget)
 			if err != nil {
@@ -155,10 +176,10 @@ func cleanValue(policy *Policy, input any, ignore bool, depth int, budget *int) 
 		}
 		return out, nil
 	case map[string]any:
-		if len(v) > *budget {
+		if !debit(budget, len(v)) {
 			return nil, ErrResourceLimit
 		}
-		out := make(map[string]any, len(v))
+		out := make(map[string]any, min(len(v), 64))
 		for key, item := range v {
 			if !debit(budget, len(key)) {
 				return nil, ErrResourceLimit
@@ -171,10 +192,10 @@ func cleanValue(policy *Policy, input any, ignore bool, depth int, budget *int) 
 		}
 		return out, nil
 	case OrderedObject:
-		if len(v) > *budget {
+		if !debit(budget, len(v)) {
 			return nil, ErrResourceLimit
 		}
-		out := make(OrderedObject, 0, len(v))
+		out := make(OrderedObject, 0, min(len(v), 64))
 		for _, field := range v {
 			if !debit(budget, len(field.Key)) {
 				return nil, ErrResourceLimit

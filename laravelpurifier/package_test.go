@@ -205,6 +205,60 @@ func TestFromRequiresRegistration(t *testing.T) {
 	laravelpurifier.From(app.Context())
 }
 
+func TestCastNilPolicyUsesConfiguredDefault(t *testing.T) {
+	t.Parallel()
+
+	app := laraveltest.New(t, laravel.Options{
+		Packages: []laravel.Package{
+			laravelpurifier.New(func(cfg *laravelpurifier.Config) {
+				cfg.Purifier = cfg.Purifier.WithProfile("default", purifier.DirectiveMap{
+					"HTML.Allowed": "b",
+				})
+			}),
+		},
+	})
+	ctx := app.Context()
+	svc := laravelpurifier.From(ctx)
+	raw := "<h2>Draft</h2><b>Oak</b>"
+	want := "Draft<b>Oak</b>"
+
+	both := laravelpurifier.NewCleanHtml(nil)
+	if got, err := both.Get(svc, raw); err != nil || got != want {
+		t.Fatalf("CleanHtml(nil).Get = %q (%v), want %q", got, err, want)
+	}
+	if got, err := both.Set(svc, raw); err != nil || got != want {
+		t.Fatalf("CleanHtml(nil).Set = %q (%v), want %q", got, err, want)
+	}
+	if got, err := both.GetContext(ctx, raw); err != nil || got != want {
+		t.Fatalf("CleanHtml(nil).GetContext = %q (%v), want %q", got, err, want)
+	}
+	if got, err := both.SetContext(ctx, raw); err != nil || got != want {
+		t.Fatalf("CleanHtml(nil).SetContext = %q (%v), want %q", got, err, want)
+	}
+
+	inputCast := laravelpurifier.NewCleanHtmlInput(nil)
+	if got := inputCast.Get(raw); got != raw {
+		t.Fatalf("CleanHtmlInput(nil).Get = %q, want %q", got, raw)
+	}
+	if got, err := inputCast.Set(svc, raw); err != nil || got != want {
+		t.Fatalf("CleanHtmlInput(nil).Set = %q (%v), want %q", got, err, want)
+	}
+	if got, err := inputCast.SetContext(ctx, raw); err != nil || got != want {
+		t.Fatalf("CleanHtmlInput(nil).SetContext = %q (%v), want %q", got, err, want)
+	}
+
+	outputCast := laravelpurifier.NewCleanHtmlOutput(nil)
+	if got := outputCast.Set(raw); got != raw {
+		t.Fatalf("CleanHtmlOutput(nil).Set = %q, want %q", got, raw)
+	}
+	if got, err := outputCast.Get(svc, raw); err != nil || got != want {
+		t.Fatalf("CleanHtmlOutput(nil).Get = %q (%v), want %q", got, err, want)
+	}
+	if got, err := outputCast.GetContext(ctx, raw); err != nil || got != want {
+		t.Fatalf("CleanHtmlOutput(nil).GetContext = %q (%v), want %q", got, err, want)
+	}
+}
+
 func cleanRoute(r *web.Request) *web.Response {
 	var body struct {
 		HTML string `json:"html"`

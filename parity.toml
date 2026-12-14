@@ -122,7 +122,10 @@ core = false
 id = "cast.both.config"
 upstream = "CleanHtml accepts an optional cleaning policy"
 status = "covered"
-tests = ["laravelpurifier/conformance_test.go::TestConformanceAPI"]
+tests = [
+  "laravelpurifier/conformance_test.go::TestConformanceAPI",
+  "laravelpurifier/package_test.go::TestCastNilPolicyUsesConfiguredDefault",
+]
 core = false
 
 [[ability]]
@@ -143,7 +146,10 @@ core = false
 id = "cast.input.config"
 upstream = "CleanHtmlInput accepts an optional cleaning policy"
 status = "covered"
-tests = ["laravelpurifier/conformance_test.go::TestConformanceAPI"]
+tests = [
+  "laravelpurifier/conformance_test.go::TestConformanceAPI",
+  "laravelpurifier/package_test.go::TestCastNilPolicyUsesConfiguredDefault",
+]
 core = false
 
 [[ability]]
@@ -164,7 +170,10 @@ core = false
 id = "cast.output.config"
 upstream = "CleanHtmlOutput accepts an optional cleaning policy"
 status = "covered"
-tests = ["laravelpurifier/conformance_test.go::TestConformanceAPI"]
+tests = [
+  "laravelpurifier/conformance_test.go::TestConformanceAPI",
+  "laravelpurifier/package_test.go::TestCastNilPolicyUsesConfiguredDefault",
+]
 core = false
 
 [[ability]]

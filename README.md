@@ -93,7 +93,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-go-purifier/blob/main/do
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-41 tests · 87 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
+46 tests · 87 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

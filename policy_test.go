@@ -472,3 +472,74 @@ func TestOrderedObjectJSONRejectsCycles(t *testing.T) {
 		t.Fatal("marshal accepted a cyclic ordered object")
 	}
 }
+
+func TestAutoParagraphRespectsNodeBudget(t *testing.T) {
+	p := mustPurifier(t, DefaultConfig())
+	// Plain text with thousands of blank-line-separated paragraphs starts as a
+	// single DOM text node; autoParagraph must enforce the node budget before
+	// building an unbounded paragraph tree.
+	input := strings.Repeat("a\n\n", 5000)
+	if _, err := p.Clean(input, nil); !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("autoParagraph node budget: got %v, want ErrResourceLimit", err)
+	}
+}
+
+func TestCleanValueReservesBudgetBeforeAllocating(t *testing.T) {
+	p := mustPurifier(t, DefaultConfig())
+	// A self-referential slice must exhaust the shared budget without reserving
+	// the full slice length at every depth level.
+	cycle := make([]any, 16384)
+	cycle[0] = cycle
+	if _, err := p.CleanValue(cycle, nil); !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("cyclic slice: got %v, want ErrResourceLimit", err)
+	}
+	nested := []any{make([]any, 600000), make([]any, 600000)}
+	if _, err := p.CleanValue(nested, nil); !errors.Is(err, ErrResourceLimit) {
+		t.Fatalf("oversized sibling slices: got %v, want ErrResourceLimit", err)
+	}
+}
+
+func TestNilAndZeroReceiversFailClosed(t *testing.T) {
+	var nilPurifier *Purifier
+	var zeroPurifier Purifier
+	for _, p := range []*Purifier{nilPurifier, &zeroPurifier} {
+		if p.HasProfile("default") {
+			t.Fatal("nil/zero purifier reported profile")
+		}
+		if p.DefaultPolicy() != nil {
+			t.Fatal("nil/zero purifier returned non-nil default policy")
+		}
+		if _, err := p.Clean("Oak", nil); !errors.Is(err, ErrMissingConfig) {
+			t.Fatalf("Clean on nil/zero purifier = %v, want ErrMissingConfig", err)
+		}
+		if _, err := p.CleanBytes([]byte("Oak"), nil); !errors.Is(err, ErrMissingConfig) {
+			t.Fatalf("CleanBytes on nil/zero purifier = %v, want ErrMissingConfig", err)
+		}
+		if _, err := p.CleanValue("Oak", nil); !errors.Is(err, ErrMissingConfig) {
+			t.Fatalf("CleanValue on nil/zero purifier = %v, want ErrMissingConfig", err)
+		}
+		if _, err := p.CleanWithHook("Oak", SelectDefault(), func(*PolicyEditor) error { return nil }); !errors.Is(err, ErrMissingConfig) {
+			t.Fatalf("CleanWithHook on nil/zero purifier = %v, want ErrMissingConfig", err)
+		}
+	}
+	var nilPolicy *Policy
+	if _, err := nilPolicy.Clean("Oak"); !errors.Is(err, ErrMissingConfig) {
+		t.Fatalf("Clean on nil policy = %v, want ErrMissingConfig", err)
+	}
+}
+
+func TestPackagedTargetEnumTakesPrecedenceOverAllowedFrameTargets(t *testing.T) {
+	p := mustPurifier(t, DefaultConfig())
+	sel := SelectInline(DirectiveMap{
+		"HTML.Allowed":             "p,a[href|target|rel]",
+		"Attr.AllowedFrameTargets": []string{"chapter"},
+	})
+	// DefaultConfig ships the packaged a.target enum (_blank, _self, _parent, _top),
+	// which takes precedence over Attr.AllowedFrameTargets unless settings are replaced.
+	assertClean(
+		t, p,
+		`<p><a href="/a" target="_blank">A</a> <a href="/b" target="chapter">B</a></p>`,
+		sel,
+		`<p><a href="/a" target="_blank" rel="noreferrer noopener">A</a> <a href="/b">B</a></p>`,
+	)
+}

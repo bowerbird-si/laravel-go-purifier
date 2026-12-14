@@ -182,7 +182,6 @@ func TestCookbookCustomCallout(t *testing.T) {
 func TestCookbookLaravelRouteAndCasts(t *testing.T) {
 	t.Parallel()
 
-	onWrite := laravelpurifier.NewCleanHtmlInput(purifier.SelectProfile("notes"))
 	opts := laravel.Options{
 		Packages: []laravel.Package{
 			laravelpurifier.New(func(cfg *laravelpurifier.Config) {
@@ -201,11 +200,16 @@ func TestCookbookLaravelRouteAndCasts(t *testing.T) {
 					if err := r.JSONInto(&body); err != nil {
 						return web.Fail(err)
 					}
-					if body.Profile != "" && !laravelpurifier.HasProfile(r.Context(), body.Profile) {
-						resp := web.Text("unknown profile")
-						resp.Status = http.StatusUnprocessableEntity
-						return resp
+					var sel *purifier.PolicySelector
+					if body.Profile != "" {
+						if !laravelpurifier.HasProfile(r.Context(), body.Profile) {
+							resp := web.Text("unknown profile")
+							resp.Status = http.StatusUnprocessableEntity
+							return resp
+						}
+						sel = purifier.SelectProfile(body.Profile)
 					}
+					onWrite := laravelpurifier.NewCleanHtmlInput(sel)
 					cleaned, err := onWrite.SetContext(r.Context(), body.HTML)
 					if err != nil {
 						if errors.Is(err, purifier.ErrResourceLimit) || errors.Is(err, purifier.ErrUnstableFragment) {
@@ -226,6 +230,11 @@ func TestCookbookLaravelRouteAndCasts(t *testing.T) {
 		"profile": "notes",
 		"html":    "<p><strong>Note</strong><script>alert(1)</script></p>",
 	}).AssertOK().AssertSee("<p><strong>Note</strong></p>")
+
+	client.PostJSON("/api/notes", map[string]string{
+		"profile": "",
+		"html":    "<strong>Default note</strong>",
+	}).AssertOK().AssertSee("<p><strong>Default note</strong></p>")
 
 	client.PostJSON("/api/notes", map[string]string{
 		"profile": "missing",

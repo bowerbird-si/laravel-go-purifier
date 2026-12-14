@@ -6,7 +6,7 @@ Report security vulnerabilities privately through GitHub private vulnerability r
 
 ## HTML body output contract
 
-Output from `Clean`, `CleanValue` and `CleanBytes` is sanitized for insertion into an **HTML element body** (for example, inside `<div>...</div>` or `<article>...</article>`).
+Output from `Clean` and `CleanBytes` is sanitized for insertion into an **HTML element body** (for example, inside `<div>...</div>` or `<article>...</article>`). For `CleanValue`, that HTML-body guarantee applies only to sanitized string leaves: `map[string]any` and `purifier.OrderedObject` keys are preserved unchanged, and non-string leaves returned unchanged under `WithIgnoreNonStrings(true)` are not sanitized HTML.
 
 Do not interpolate purified output raw into:
 
@@ -44,7 +44,7 @@ Never fall back to displaying raw unsanitized input when `Clean` returns an erro
 
 ## UTF-8 strings vs `CleanBytes` legacy encodings
 
-- **`Clean(string, ...)`** always accepts and returns UTF-8. Invalid UTF-8 bytes in a Go string are dropped without swallowing adjacent markup delimiters (`<`, `>`, `&`, `"`, `'`, `0x00..=0x20`).
+- **`Clean(string, ...)`** always accepts and returns UTF-8. Invalid UTF-8 leading bytes drop up to the interrupted sequence's nominal UTF-8 byte width (matching the PHP UTF-8 fixture) while stopping immediately before ASCII markup delimiters (`<`, `>`, `&`, `"`, `'`) and control or space bytes (`0x00..=0x20`).
 - **`CleanBytes([]byte, ...)`** decodes and re-encodes using `Config.WithEncoding(...)` (any ASCII-compatible WHATWG encoding resolved by `golang.org/x/text/encoding/htmlindex`, rejecting `ISO-2022-JP` and non-ASCII-compatible encodings such as UTF-16 with `purifier.ErrUnsupportedEncoding`).
 - For legacy encodings (such as `Windows-1252`, `Shift_JIS`, `EUC-JP` or `Big5`), malformed input bytes are rejected with `purifier.ErrUnsupportedEncoding`.
 - Non-ASCII characters outside the target encoding are emitted as numeric HTML character references (`&#...;`) **only if** encoding, strictly decoding without replacement, and re-sanitizing produces the exact same fragment. If a character sits inside a raw-text context (such as an allowed `<iframe>`) where numeric references would change meaning, or is a C1 control (`U+0080..=U+009F`), `CleanBytes` returns `purifier.ErrUnrepresentableOutput`.

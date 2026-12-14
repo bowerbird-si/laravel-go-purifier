@@ -45,6 +45,9 @@ var (
 
 // Clean sanitizes a UTF-8 body fragment with the compiled PHP policy equivalent.
 func (p *Policy) Clean(input string) (string, error) {
+	if p == nil {
+		return "", ErrMissingConfig
+	}
 	if len(input) > maxBytes {
 		return "", ErrResourceLimit
 	}
@@ -149,7 +152,9 @@ func sanitizeHTML(p *Policy, input string) (string, error) {
 	}
 
 	if p.paragraph && p.permitsElement("p") {
-		autoParagraph(root)
+		if err := autoParagraph(root); err != nil {
+			return "", err
+		}
 	}
 	return serializeHTML(root, p.bareVoid)
 }
@@ -518,19 +523,33 @@ func keepNonempty(node *cleanNode) bool {
 	return slices.ContainsFunc(node.children, meaningful)
 }
 
-func autoParagraph(root *cleanNode) {
+func autoParagraph(root *cleanNode) error {
 	original := root.children
 	root.children = nil
+	nodesLeft := maxNodes
+	chargeNode := func() error {
+		if !debit(&nodesLeft, 1) {
+			return ErrResourceLimit
+		}
+		return nil
+	}
 	var run []*cleanNode
-	push := func(node *cleanNode) {
+	push := func(node *cleanNode) error {
 		if n := len(root.children); n > 0 && root.children[n-1].tag == "p" {
+			if err := chargeNode(); err != nil {
+				return err
+			}
 			appendText(root, "\n\n")
 		}
+		if err := chargeNode(); err != nil {
+			return err
+		}
 		root.children = append(root.children, node)
+		return nil
 	}
-	flush := func() {
+	flush := func() error {
 		if len(run) == 0 {
-			return
+			return nil
 		}
 		if first := run[0]; first.tag == "" {
 			first.text = []string{strings.TrimLeftFunc(strings.Join(first.text, ""), htmlSpace)}
@@ -539,23 +558,37 @@ func autoParagraph(root *cleanNode) {
 			last.text = []string{strings.TrimRightFunc(strings.Join(last.text, ""), htmlSpace)}
 		}
 		if slices.ContainsFunc(run, meaningful) {
-			push(&cleanNode{tag: "p", children: run, block: true, inlineChildren: true})
+			if err := push(&cleanNode{tag: "p", children: run, block: true, inlineChildren: true}); err != nil {
+				return err
+			}
 			run = nil
 		} else {
 			run = run[:0]
 		}
+		return nil
 	}
-	add := func(text string) {
+	add := func(text string) error {
 		if text != "" {
+			if err := chargeNode(); err != nil {
+				return err
+			}
 			run = append(run, &cleanNode{text: []string{text}})
 		}
+		return nil
 	}
 	for _, child := range original {
 		switch {
 		case child.block:
-			flush()
-			push(child)
+			if err := flush(); err != nil {
+				return err
+			}
+			if err := push(child); err != nil {
+				return err
+			}
 		case child.tag != "":
+			if err := chargeNode(); err != nil {
+				return err
+			}
 			run = append(run, child)
 		default:
 			text := strings.Join(child.text, "")
@@ -563,8 +596,12 @@ func autoParagraph(root *cleanNode) {
 			for i, ch := range text {
 				if ch == '\n' {
 					if newline >= 0 {
-						add(text[start:newline])
-						flush()
+						if err := add(text[start:newline]); err != nil {
+							return err
+						}
+						if err := flush(); err != nil {
+							return err
+						}
 						start, newline = i+1, -1
 					} else {
 						newline = i
@@ -573,10 +610,12 @@ func autoParagraph(root *cleanNode) {
 					newline = -1
 				}
 			}
-			add(text[start:])
+			if err := add(text[start:]); err != nil {
+				return err
+			}
 		}
 	}
-	flush()
+	return flush()
 }
 
 var (

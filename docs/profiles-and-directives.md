@@ -45,13 +45,13 @@ Every directive key is validated at compile time; unknown keys or mistyped value
 | `HTML.AllowedElements` | String list, `[]string`, `[]any`, or `map[string]bool` | Overrides allowed lowercase tag names. |
 | `HTML.AllowedAttributes` | String list, `[]string`, `[]any`, or `map[string]bool` | Overrides allowed attributes (`tag.attr`, `*.attr`, or bare `attr`). |
 | `HTML.Doctype` | `"HTML 4.01 Strict"`, `"HTML 4.01 Transitional"`, `"XHTML 1.0 Strict"`, `"XHTML 1.1"`, `"XHTML 1.0 Transitional"`, `"HTML5"` | Controls strict mode and void element serialization (`>` vs ` />`). |
-| `HTML.SafeIframe` | `bool` | Permits `<iframe>` only when `URI.SafeIframeRegexp` also matches `src`. |
+| `HTML.SafeIframe` | `bool` | Permits `<iframe>` elements; `src` is retained only when `URI.SafeIframeRegexp` matches (a rejected or missing `src` leaves an empty `<iframe></iframe>`). |
 | `URI.SafeIframeRegexp` | Anchored Go RE2 regex string (optional `%...%` delimiters) or `nil` | Must start with `^` or `\A`, max 4,096 bytes. |
 | `URI.AllowedSchemes` | Subset of `http`, `https`, `mailto`, `ftp`, `nntp`, `news`, `tel` | Restricts explicit URI schemes; unknown schemes are rejected. |
 | `CSS.AllowedProperties` | String list, `[]string`, `[]any`, or `map[string]bool` | Restricts allowed inline CSS properties within the package's CSS grammar. |
 | `AutoFormat.AutoParagraph` | `bool` | Wraps top-level text and inline runs in `<p>...</p>`. |
 | `AutoFormat.RemoveEmpty` | `bool` | Drops empty formatting elements. |
-| `Attr.AllowedFrameTargets` | String list, `[]string`, `[]any`, or `map[string]bool` | Restricts `target` values (for example `[]string{"_blank"}`). |
+| `Attr.AllowedFrameTargets` | String list, `[]string`, `[]any`, or `map[string]bool` | Restricts built-in anchor `target` validation when no custom `a.target` definition overrides it. Note: `DefaultConfig()` includes a packaged `a.target` enum (`_blank`, `_self`, `_parent`, `_top`) that takes precedence over `Attr.AllowedFrameTargets`; replace `settings` via `ConfigFromSettings` (for example with `"custom_attributes": []`) to use `Attr.AllowedFrameTargets` alone. |
 | `Attr.EnableID` | `bool` | Permits `id` attributes, deduplicated per fragment. |
 | `Attr.IDPrefix` | Valid HTML ID prefix string | Prefixes allowed `id` values once (idempotent on re-clean). |
 | `HTML.TargetBlank` | `bool` | Adds `target="_blank"` (with `rel="noreferrer noopener"`) to external links. |
@@ -73,4 +73,4 @@ Register custom elements and attributes under `settings.custom_elements`, `setti
 - **Custom elements:** `[name, category, children, common, optionalAttrsMap]`. `name` must be lowercase ASCII containing a hyphen (for example `"note-callout"`). `category` is `"Block"` or `"Inline"`, `children` is `"Flow"` or `"Inline"`, and `common` is `"Common"` or `""`.
 - **Custom attributes:** `[scope, attr, constraint, optionalRequiredBool]`. Constraints are `"Text"` (or `"CDATA"`), `"Integer"`, `"Bool"`, or `"Enum#a,b,c"`.
 - **Guardrails:** Event attributes (`on*`) are rejected. Extensions are limited to `data-*`, `aria-*`, inert application-defined attributes on registered custom elements (blocking `href`, `src`, `srcdoc`, `style`, `id`, `name`, `class`, `rel`, `target`, `is`, `slot`, etc.), or an `Enum#...` constraint for `a.target`.
-- **Allowlist requirement:** Custom elements and attributes must also be listed in `HTML.Allowed` (or `HTML.AllowedElements` / `HTML.AllowedAttributes`) in the active profile.
+- **Allowlist requirement:** When an active profile sets an explicit allowlist (`HTML.Allowed`, `HTML.AllowedElements`, or `HTML.AllowedAttributes`), custom elements and attributes must also be listed there. Under engine defaults (no element or attribute allowlist), registered custom definitions are eligible directly.

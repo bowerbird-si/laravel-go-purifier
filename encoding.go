@@ -69,16 +69,16 @@ func resolveEncoding(label string) (byteEncoding, error) {
 // CleanBytes cleans and re-encodes a fragment using PHP's application encoding.
 // For example, a Windows-1252 service accepts and returns Windows-1252 bytes.
 func (p *Purifier) CleanBytes(input []byte, sel *PolicySelector) ([]byte, error) {
+	policy, err := p.policy(sel)
+	if err != nil {
+		return nil, err
+	}
 	if len(input) > maxBytes {
 		return nil, ErrResourceLimit
 	}
 	decoded, ok := p.encoding.decode(input)
 	if !ok {
 		return nil, ErrUnsupportedEncoding
-	}
-	policy, err := p.policy(sel)
-	if err != nil {
-		return nil, err
 	}
 	cleaned, err := policy.Clean(decoded)
 	if err != nil {
