@@ -6,6 +6,10 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-14
+
 ### Added
 
-- The package scaffold.
+- Framework-free `purifier` core package with HTML5 fragment sanitization (`golang.org/x/net/html`), CSS Syntax Level 3 declaration validation, RFC 3986 URI and anchored iframe enforcement, WHATWG legacy byte round-trip encoding (`golang.org/x/text`), resource budgets, nested `CleanValue`/`OrderedObject` cleaning, per-call `CleanWithHook` hooks, and `HasProfile` lookup.
+- `laravelpurifier` adapter for `go.laravel.com` v0.3.0 with `Package` registration, `PURIFIER_*` environment variables, context helpers, and `CleanHtml`, `CleanHtmlInput`, and `CleanHtmlOutput` cast wrappers.
+- Full parity coverage across 57 ability rows (46 covered, 11 documented divergences) verified against 87 frozen PHP-generated fixtures synced from `bowerbird-si/laravel-rust-purifier` v0.2.1, plus 3 Go native fuzz targets and documentation in `docs/`.
