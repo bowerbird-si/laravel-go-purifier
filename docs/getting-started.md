@@ -5,7 +5,7 @@ Install laravel-go-purifier, sanitize a rich-text HTML fragment with the framewo
 ## Prerequisites
 
 - Go 1.27 or newer
-- `go.laravel.com` v0.3.0 when using the `laravelpurifier` adapter subpackage
+- `go.laravel.com` v0.4.0 when using the `laravelpurifier` adapter subpackage
 
 ## Installation
 
