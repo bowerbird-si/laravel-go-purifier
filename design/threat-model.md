@@ -56,7 +56,10 @@ in stored or reflected cross-site scripting (XSS), session hijacking, or denial 
   - Parse untrusted fragments with `golang.org/x/net/html` (`html.ParseFragment`) in an HTML
     `<body>` context rather than regexes or XML parsers.
   - Serialize from the sanitized tree with canonical HTML5 escaping for text nodes (`&`, `<`, `>`)
-    and double-quoted attribute values (`&`, `<`, `>`, `"`).
+    and double-quoted attribute values (`&`, `<`, `>`, `"`). Inside an explicitly allowed
+    `<iframe>`, serialize fallback text as HTML5 raw text, reject element children, and validate
+    the complete concatenated fallback across text boundaries so any `</iframe` closing-tag
+    sequence fails closed with `ErrUnstableFragment`.
   - Strip HTML comments, doctypes, and processing instructions unconditionally.
   - Enforce fixed-point idempotence (`Clean(Clean(x)) == Clean(x)`) within a bounded pass limit
     (`maxPasses = 4`), failing closed with `ErrUnstableFragment` if output does not stabilize.

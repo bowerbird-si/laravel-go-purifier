@@ -262,6 +262,50 @@ func TestBig5RejectsUnrepresentableIframeRawText(t *testing.T) {
 	}
 }
 
+func TestAllowedIframeRawTextFallbackRoundTrips(t *testing.T) {
+	p := mustPurifier(t, DefaultConfig())
+	for _, input := range []string{
+		`<iframe src="https://www.youtube.com/embed/abc">Watch & listen</iframe>`,
+		`<iframe src="https://www.youtube.com/embed/abc">Watch &amp; listen</iframe>`,
+		`<iframe src="https://www.youtube.com/embed/abc">a < b & c > d</iframe>`,
+	} {
+		assertClean(t, p, input, SelectProfile("youtube"), input)
+	}
+
+	// Direct serializer checks: a closing tag split across text chunks or adjacent
+	// text nodes must fail closed, and element children inside iframe must be rejected.
+	splitChunks := &cleanNode{
+		children: []*cleanNode{{
+			tag:      "iframe",
+			children: []*cleanNode{{text: []string{"ok </if", "rame> bad"}}},
+		}},
+	}
+	if _, err := serializeHTML(splitChunks, true); !errors.Is(err, ErrUnstableFragment) {
+		t.Fatalf("split iframe closing tag chunks: got %v, want ErrUnstableFragment", err)
+	}
+	splitNodes := &cleanNode{
+		children: []*cleanNode{{
+			tag: "iframe",
+			children: []*cleanNode{
+				{text: []string{"ok </IF"}},
+				{text: []string{"RAME > bad"}},
+			},
+		}},
+	}
+	if _, err := serializeHTML(splitNodes, true); !errors.Is(err, ErrUnstableFragment) {
+		t.Fatalf("split iframe closing tag nodes: got %v, want ErrUnstableFragment", err)
+	}
+	elemChild := &cleanNode{
+		children: []*cleanNode{{
+			tag:      "iframe",
+			children: []*cleanNode{{tag: "b", children: []*cleanNode{{text: []string{"x"}}}}},
+		}},
+	}
+	if _, err := serializeHTML(elemChild, true); !errors.Is(err, ErrUnstableFragment) {
+		t.Fatalf("element child inside iframe: got %v, want ErrUnstableFragment", err)
+	}
+}
+
 func TestCSSDeclarationGrammar(t *testing.T) {
 	p, err := CompilePolicy(nil)
 	if err != nil {

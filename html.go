@@ -623,6 +623,25 @@ var (
 	escapeAttr = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", "\"", "&quot;")
 )
 
+func containsIframeEndTag(text string) bool {
+	lower := asciiLower(text)
+	for offset := 0; offset < len(lower); {
+		idx := strings.Index(lower[offset:], "</iframe")
+		if idx < 0 {
+			return false
+		}
+		after := offset + idx + len("</iframe")
+		if after < len(lower) {
+			switch lower[after] {
+			case ' ', '\t', '\n', '\r', '\f', '/', '>':
+				return true
+			}
+		}
+		offset = after
+	}
+	return false
+}
+
 func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 	type visit struct {
 		node    *cleanNode
@@ -631,7 +650,7 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 	var out strings.Builder
 	var walk []visit
 	for _, child := range slices.Backward(root.children) {
-		walk = append(walk, visit{child, false})
+		walk = append(walk, visit{node: child})
 	}
 	for len(walk) > 0 {
 		current := walk[len(walk)-1]
@@ -667,6 +686,26 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 					out.WriteString(" /")
 				}
 				out.WriteByte('>')
+			} else if node.tag == "iframe" {
+				out.WriteByte('>')
+				var raw strings.Builder
+				for _, child := range node.children {
+					if child.tag != "" {
+						return "", ErrUnstableFragment
+					}
+					for _, text := range child.text {
+						raw.WriteString(text)
+						if out.Len()+raw.Len() > maxBytes {
+							return "", ErrResourceLimit
+						}
+					}
+				}
+				fallback := raw.String()
+				if containsIframeEndTag(fallback) {
+					return "", ErrUnstableFragment
+				}
+				out.WriteString(fallback)
+				out.WriteString("</iframe>")
 			} else {
 				out.WriteByte('>')
 				if node.tag == "pre" && len(node.children) > 0 {
@@ -675,9 +714,9 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 						out.WriteByte('\n')
 					}
 				}
-				walk = append(walk, visit{node, true})
+				walk = append(walk, visit{node: node, closing: true})
 				for _, child := range slices.Backward(node.children) {
-					walk = append(walk, visit{child, false})
+					walk = append(walk, visit{node: child})
 				}
 			}
 		}

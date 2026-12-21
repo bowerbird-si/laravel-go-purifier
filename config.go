@@ -17,6 +17,7 @@ import (
 type DirectiveMap map[string]any
 
 // Clone copies the PHP directives and their nested setting values.
+// For example, copy := directives.Clone() isolates per-call edits from shared profiles.
 func (d DirectiveMap) Clone() DirectiveMap {
 	out := make(DirectiveMap, len(d))
 	for key, value := range d {
@@ -72,6 +73,7 @@ type PolicySelector struct {
 }
 
 // SelectDefault explicitly selects PHP's default profile, enabling a scalar hook.
+// For example, with Config.WithFinalize(false), p.CleanWithHook("<b>Oak</b>", SelectDefault(), hook) edits the default profile.
 func SelectDefault() *PolicySelector { return &PolicySelector{} }
 
 // SelectProfile selects a PHP settings profile by name, such as SelectProfile("youtube").
@@ -79,6 +81,7 @@ func SelectDefault() *PolicySelector { return &PolicySelector{} }
 func SelectProfile(name string) *PolicySelector { return &PolicySelector{name: name} }
 
 // SelectInline replaces PHP's per-call directives. An empty map selects the default.
+// For example, SelectInline(DirectiveMap{"HTML.Allowed": "p,b"}) overrides the profile for one call.
 func SelectInline(directives DirectiveMap) *PolicySelector {
 	return &PolicySelector{inline: directives.Clone()}
 }
@@ -96,12 +99,14 @@ type OrderedField struct {
 type OrderedObject []OrderedField
 
 // MarshalJSON serializes the PHP associative array as a JSON object in field order.
+// For example, json.Marshal(OrderedObject{{Key: "a", Value: 1}}) emits {"a":1}.
 func (o OrderedObject) MarshalJSON() ([]byte, error) {
 	return jsonv2.Marshal(o, json.DefaultOptionsV1())
 }
 
 // MarshalJSONTo writes the PHP associative array in insertion order using the
 // caller's encoder, which also handles nested values and cycle detection.
+// For example, OrderedObject{{Key: "a", Value: 1}}.MarshalJSONTo(enc) writes {"a":1} to enc.
 func (o OrderedObject) MarshalJSONTo(out *jsontext.Encoder) error {
 	if err := out.WriteToken(jsontext.BeginObject); err != nil {
 		return err
@@ -126,6 +131,7 @@ type Config struct {
 }
 
 // DefaultConfig returns PHP's packaged purifier configuration and profiles.
+// For example, p, err := New(DefaultConfig()) initializes a ready-to-use service.
 func DefaultConfig() *Config {
 	return &Config{
 		encoding: "UTF-8", finalize: true,
@@ -208,6 +214,7 @@ func ConfigFromSettings(settings map[string]any) (*Config, error) {
 }
 
 // Clone returns a copy of the PHP purifier configuration.
+// For example, copy := cfg.Clone() lets callers derive independent service configs.
 func (c *Config) Clone() *Config {
 	if c == nil {
 		return nil
@@ -232,6 +239,7 @@ func (c *Config) WithEncoding(label string) *Config {
 }
 
 // WithFinalize copies the configuration with PHP's finalize option set.
+// For example, DefaultConfig().WithFinalize(false) enables directive edits in CleanWithHook.
 func (c *Config) WithFinalize(finalize bool) *Config {
 	out := c.Clone()
 	if out == nil {
@@ -242,6 +250,7 @@ func (c *Config) WithFinalize(finalize bool) *Config {
 }
 
 // WithIgnoreNonStrings copies the configuration with PHP's ignoreNonStrings option set.
+// For example, DefaultConfig().WithIgnoreNonStrings(true) preserves numbers in CleanValue.
 func (c *Config) WithIgnoreNonStrings(ignore bool) *Config {
 	out := c.Clone()
 	if out == nil {
@@ -252,6 +261,7 @@ func (c *Config) WithIgnoreNonStrings(ignore bool) *Config {
 }
 
 // WithProfile copies the configuration and inserts a named profile under PHP's settings.
+// For example, DefaultConfig().WithProfile("notes", DirectiveMap{"HTML.Allowed": "p,em"}) registers "notes".
 func (c *Config) WithProfile(name string, directives DirectiveMap) *Config {
 	out := c.Clone()
 	if out == nil {
@@ -261,7 +271,7 @@ func (c *Config) WithProfile(name string, directives DirectiveMap) *Config {
 	return out
 }
 
-// Encoding returns PHP's configured encoding label.
+// Encoding returns PHP's configured encoding label, such as "UTF-8".
 func (c *Config) Encoding() string {
 	if c == nil {
 		return ""
@@ -269,7 +279,7 @@ func (c *Config) Encoding() string {
 	return c.encoding
 }
 
-// Finalize returns PHP's finalize setting.
+// Finalize returns PHP's finalize setting (true by default on DefaultConfig()).
 func (c *Config) Finalize() bool {
 	if c == nil {
 		return false
@@ -277,7 +287,7 @@ func (c *Config) Finalize() bool {
 	return c.finalize
 }
 
-// IgnoreNonStrings returns PHP's ignoreNonStrings setting.
+// IgnoreNonStrings returns PHP's ignoreNonStrings setting (false by default on DefaultConfig()).
 func (c *Config) IgnoreNonStrings() bool {
 	if c == nil {
 		return false
@@ -292,12 +302,14 @@ type PolicyEditor struct {
 }
 
 // Directives returns a snapshot of the effective PHP directives.
+// For example, editor.Directives()["HTML.Allowed"] inspects the current allowlist inside a hook.
 func (e *PolicyEditor) Directives() DirectiveMap { return e.directives.Clone() }
 
-// IsFinalized reports whether PHP's finalize setting prohibits edits.
+// IsFinalized reports whether PHP's finalize setting prohibits edits (true on DefaultConfig()).
 func (e *PolicyEditor) IsFinalized() bool { return e.finalized }
 
 // Set changes a PHP directive for this invocation. Values are validated after the hook.
+// For example, with Config.WithFinalize(false), editor.Set("HTML.Allowed", "p,strong") narrows allowed elements for one call.
 func (e *PolicyEditor) Set(key string, value any) error {
 	if e.finalized {
 		return ErrFinalizedPolicy

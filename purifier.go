@@ -55,11 +55,13 @@ func New(cfg *Config) (*Purifier, error) {
 }
 
 // HasProfile checks for an exact, nonempty name under PHP's settings.
+// For example, p.HasProfile("youtube") reports true on DefaultConfig().
 func (p *Purifier) HasProfile(name string) bool {
 	return p != nil && name != "" && p.profiles[name] != nil
 }
 
 // DefaultPolicy returns the stable default policy, like PHP's getInstance.
+// For example, p.DefaultPolicy().Clean("<b>Oak</b>") reuses the default policy directly.
 func (p *Purifier) DefaultPolicy() *Policy {
 	if p == nil {
 		return nil
@@ -68,7 +70,7 @@ func (p *Purifier) DefaultPolicy() *Policy {
 }
 
 // Clean sanitizes a UTF-8 body fragment, like PHP's scalar Purifier::clean.
-// Pass nil for the application default.
+// Pass nil for the application default, or SelectProfile("youtube") for a named profile.
 func (p *Purifier) Clean(input string, sel *PolicySelector) (string, error) {
 	policy, err := p.policy(sel)
 	if err != nil {
@@ -98,6 +100,7 @@ func (p *Purifier) policy(sel *PolicySelector) (*Policy, error) {
 
 // CleanValue handles PHP's recursive Purifier::clean API for strings, []any,
 // map[string]any, and OrderedObject. PHP's ignoreNonStrings controls scalar conversion.
+// For example, cleaned, err := p.CleanValue([]any{"<b>Oak</b>", 42}, nil) returns a cleaned copy.
 func (p *Purifier) CleanValue(input any, sel *PolicySelector) (any, error) {
 	policy, err := p.policy(sel)
 	if err != nil {
