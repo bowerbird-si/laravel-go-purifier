@@ -19,7 +19,7 @@ text = "Registers one validated purifier per app via `laravelpurifier.New()`, re
 
 [[feature]]
 title = "Bounded memory, depth and encodings"
-text = "Enforces 1 MiB byte and 128-level nesting limits, removes blocked embeds with their fallback text, keeps UTF-8 on strings, and verifies legacy encodings in `CleanBytes`."
+text = "Defaults to 1 MiB byte and 128-level nesting limits, removes blocked embeds with their fallback text, keeps UTF-8 on strings, and verifies legacy encodings in `CleanBytes`."
 
 [[feature]]
 title = "Framework-free core package"

@@ -35,14 +35,14 @@ func New(cfg *Config) (*Purifier, error) {
 	if err != nil {
 		return nil, err
 	}
-	engine, err := compilePolicy(nil, cfg.definitions)
+	engine, err := compilePolicy(nil, cfg.definitions, cfg.limits)
 	if err != nil {
 		return nil, err
 	}
 	p := &Purifier{config: cfg, encoding: encoding, engine: engine, defaultPolicy: engine}
 	p.profiles = make(map[string]*Policy, len(cfg.profiles))
 	for _, name := range slices.Sorted(maps.Keys(cfg.profiles)) {
-		policy, err := compilePolicy(cfg.profiles[name], cfg.definitions)
+		policy, err := compilePolicy(cfg.profiles[name], cfg.definitions, cfg.limits)
 		if err != nil {
 			return nil, err
 		}
@@ -87,7 +87,7 @@ func (p *Purifier) policy(sel *PolicySelector) (*Policy, error) {
 	case sel == nil:
 		return p.defaultPolicy, nil
 	case len(sel.inline) != 0:
-		return compilePolicy(sel.inline, p.config.definitions)
+		return compilePolicy(sel.inline, p.config.definitions, p.config.limits)
 	case sel.name != "":
 		if policy := p.profiles[sel.name]; policy != nil {
 			return policy, nil
@@ -106,7 +106,7 @@ func (p *Purifier) CleanValue(input any, sel *PolicySelector) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	budget := maxBytes
+	budget := policy.limits.maxBytes
 	if !debit(&budget, 1) {
 		return nil, ErrResourceLimit
 	}
@@ -139,11 +139,11 @@ func (p *Purifier) CleanWithHook(input any, sel *PolicySelector, hook func(*Poli
 	if err := hook(editor); err != nil {
 		return nil, err
 	}
-	policy, err := compilePolicy(editor.directives, p.config.definitions)
+	policy, err := compilePolicy(editor.directives, p.config.definitions, p.config.limits)
 	if err != nil {
 		return nil, err
 	}
-	budget := maxBytes
+	budget := policy.limits.maxBytes
 	if !debit(&budget, 1) {
 		return nil, ErrResourceLimit
 	}
@@ -159,7 +159,7 @@ func debit(budget *int, n int) bool {
 }
 
 func cleanValue(policy *Policy, input any, ignore bool, depth int, budget *int) (any, error) {
-	if depth > maxDepth {
+	if depth > policy.limits.maxDepth {
 		return nil, ErrResourceLimit
 	}
 	switch v := input.(type) {

@@ -280,7 +280,7 @@ func TestAllowedIframeRawTextFallbackRoundTrips(t *testing.T) {
 			children: []*cleanNode{{text: []string{"ok </if", "rame> bad"}}},
 		}},
 	}
-	if _, err := serializeHTML(splitChunks, true); !errors.Is(err, ErrUnstableFragment) {
+	if _, err := DefaultResourceLimits().serializeHTML(splitChunks, true); !errors.Is(err, ErrUnstableFragment) {
 		t.Fatalf("split iframe closing tag chunks: got %v, want ErrUnstableFragment", err)
 	}
 	splitNodes := &cleanNode{
@@ -292,7 +292,7 @@ func TestAllowedIframeRawTextFallbackRoundTrips(t *testing.T) {
 			},
 		}},
 	}
-	if _, err := serializeHTML(splitNodes, true); !errors.Is(err, ErrUnstableFragment) {
+	if _, err := DefaultResourceLimits().serializeHTML(splitNodes, true); !errors.Is(err, ErrUnstableFragment) {
 		t.Fatalf("split iframe closing tag nodes: got %v, want ErrUnstableFragment", err)
 	}
 	elemChild := &cleanNode{
@@ -301,7 +301,7 @@ func TestAllowedIframeRawTextFallbackRoundTrips(t *testing.T) {
 			children: []*cleanNode{{tag: "b", children: []*cleanNode{{text: []string{"x"}}}}},
 		}},
 	}
-	if _, err := serializeHTML(elemChild, true); !errors.Is(err, ErrUnstableFragment) {
+	if _, err := DefaultResourceLimits().serializeHTML(elemChild, true); !errors.Is(err, ErrUnstableFragment) {
 		t.Fatalf("element child inside iframe: got %v, want ErrUnstableFragment", err)
 	}
 }
@@ -529,7 +529,7 @@ func TestAutoParagraphRespectsNodeBudget(t *testing.T) {
 		t.Fatalf("sanitizeHTML first-pass autoParagraph budget: got %v, want ErrResourceLimit", err)
 	}
 	root := &cleanNode{block: true, children: []*cleanNode{{text: []string{input}}}}
-	if err := autoParagraph(root); !errors.Is(err, ErrResourceLimit) {
+	if err := DefaultResourceLimits().autoParagraph(root); !errors.Is(err, ErrResourceLimit) {
 		t.Fatalf("autoParagraph direct node budget: got %v, want ErrResourceLimit", err)
 	}
 	if len(root.children) > maxNodes {

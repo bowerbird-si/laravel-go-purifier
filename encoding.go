@@ -73,7 +73,7 @@ func (p *Purifier) CleanBytes(input []byte, sel *PolicySelector) ([]byte, error)
 	if err != nil {
 		return nil, err
 	}
-	if len(input) > maxBytes {
+	if len(input) > policy.limits.maxBytes {
 		return nil, ErrResourceLimit
 	}
 	decoded, ok := p.encoding.decode(input)
@@ -85,7 +85,7 @@ func (p *Purifier) CleanBytes(input []byte, sel *PolicySelector) ([]byte, error)
 		return nil, err
 	}
 	if encoded, ok := p.encoding.encodeExact(cleaned); ok {
-		if len(encoded) > maxBytes {
+		if len(encoded) > policy.limits.maxBytes {
 			return nil, ErrResourceLimit
 		}
 		return encoded, nil
@@ -106,7 +106,7 @@ func (p *Purifier) CleanBytes(input []byte, sel *PolicySelector) ([]byte, error)
 			escaped.WriteString(strconv.FormatInt(int64(ch), 10))
 			escaped.WriteByte(';')
 		}
-		if escaped.Len() > maxBytes {
+		if escaped.Len() > policy.limits.maxBytes {
 			return nil, ErrResourceLimit
 		}
 	}
@@ -114,11 +114,14 @@ func (p *Purifier) CleanBytes(input []byte, sel *PolicySelector) ([]byte, error)
 	if !ok {
 		return nil, ErrUnrepresentableOutput
 	}
-	if len(encoded) > maxBytes {
+	if len(encoded) > policy.limits.maxBytes {
 		return nil, ErrResourceLimit
 	}
 	// encodeExact already verifies that the encoded bytes decode to escaped.
 	recleaned, err := policy.Clean(escaped.String())
+	if err == ErrResourceLimit {
+		return nil, err
+	}
 	if err != nil || recleaned != cleaned {
 		return nil, ErrUnrepresentableOutput
 	}

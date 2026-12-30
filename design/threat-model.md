@@ -128,7 +128,7 @@ in stored or reflected cross-site scripting (XSS), session hijacking, or denial 
 - **Risk:** Deeply nested HTML, oversized attribute lists, node amplification, or catastrophic regex
   backtracking can crash or stall the process.
 - **Mitigation:**
-  - Enforce fixed resource budgets: 1 MiB input/output/collection payload limit, 2 MiB parsed DOM
+  - Validate explicit budgets against hard ceilings before use. Default budgets are 1 MiB input/output/collection payload limit, 2 MiB parsed DOM
     payload limit, 8,192 markup openers/nodes/total attributes, 128 attributes per tag, 128 nesting
     depth, 16 KiB style attribute cap, 64 CSS tokens per declaration, 4,096-byte iframe regex cap.
   - Use iterative tree traversal and iterative serialization (no unbounded recursion).

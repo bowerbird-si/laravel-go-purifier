@@ -124,6 +124,7 @@ func (o OrderedObject) MarshalJSONTo(out *jsontext.Encoder) error {
 
 // Config holds PHP's purifier application settings. Start with DefaultConfig or ConfigFromSettings.
 type Config struct {
+	limits                     ResourceLimits
 	encoding                   string
 	finalize, ignoreNonStrings bool
 	profiles                   map[string]DirectiveMap
@@ -133,7 +134,7 @@ type Config struct {
 // DefaultConfig returns PHP's packaged purifier configuration and profiles.
 // For example, p, err := New(DefaultConfig()) initializes a ready-to-use service.
 func DefaultConfig() *Config {
-	return &Config{
+	return &Config{limits: DefaultResourceLimits(),
 		encoding: "UTF-8", finalize: true,
 		profiles: map[string]DirectiveMap{
 			"default": {
@@ -498,6 +499,7 @@ func (d definitions) addAttribute(scope, attr, kind string, required bool, key s
 
 // Policy is a compiled, immutable equivalent of PHP's HTMLPurifier_Config and engine.
 type Policy struct {
+	limits                                               ResourceLimits
 	compiled                                             bool
 	elements, attributes                                 stringSet
 	definitions                                          definitions
@@ -513,11 +515,14 @@ var allowedSchemes = newSet("http", "https", "mailto", "ftp", "nntp", "news", "t
 // CompilePolicy compiles PHP directives against engine defaults.
 // For example, CompilePolicy(DirectiveMap{"HTML.Allowed": "p"}) permits paragraph markup.
 func CompilePolicy(directives DirectiveMap) (*Policy, error) {
-	return compilePolicy(directives, DefaultConfig().definitions)
+	return compilePolicy(directives, DefaultConfig().definitions, DefaultResourceLimits())
 }
 
-func compilePolicy(directives DirectiveMap, defs definitions) (*Policy, error) {
-	p := &Policy{compiled: true, definitions: defs, schemes: allowedSchemes}
+func compilePolicy(directives DirectiveMap, defs definitions, limits ResourceLimits) (*Policy, error) {
+	if err := limits.validate(); err != nil {
+		return nil, err
+	}
+	p := &Policy{limits: limits, compiled: true, definitions: defs, schemes: allowedSchemes}
 	if allowed, exists := directives["HTML.Allowed"]; exists {
 		text, ok := allowed.(string)
 		if !ok {

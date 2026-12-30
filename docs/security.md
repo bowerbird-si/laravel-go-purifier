@@ -19,7 +19,9 @@ Deploy Content-Security-Policy (CSP) headers alongside sanitization as defense i
 
 ## Resource budgets and fail-closed handling
 
-Every sanitization pass enforces fixed bounds to prevent memory exhaustion, stack overflows and parser abuse:
+Every pass enforces these defaults. To change one budget, pass `purifier.DefaultResourceLimits().WithMaxBytes(2 << 20)` to `cfg.WithResourceLimits` before calling `purifier.New`. A compiled policy also accepts `policy.WithResourceLimits(limits)`. Both constructors return `ErrInvalidSetting` for zero, negative or excessive limits.
+
+The ceilings are 64 MiB for bytes, 1,048,576 each for nodes, markup openers and total attributes, 4,096 attributes per tag and 512 nesting levels. Parsed DOM payload is capped at twice the byte budget. The byte limit applies to decoded, escaped and final encoded output. Value traversal shares one budget across slots, keys, input and output.
 
 | Budget | Limit | Error returned |
 | --- | --- | --- |

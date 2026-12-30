@@ -12,7 +12,7 @@ Common fixes for unknown profile fallbacks, ConfigFromSettings overrides, ErrFin
 | `purifier.ErrUnsupportedEncoding` | Configured encoding is not an ASCII-compatible WHATWG encoding (or is `ISO-2022-JP`), or legacy bytes failed strict decode | Use UTF-8 (`Clean`) or a supported ASCII-compatible encoding in `CleanBytes` |
 | `purifier.ErrUnrepresentableOutput` | Sanitized output cannot round-trip losslessly in the configured legacy encoding | Prefer UTF-8 or reject the input instead of substituting replacement characters |
 | `purifier.ErrFinalizedPolicy` | `CleanWithHook` attempted `editor.Set(...)` while `Finalize` is `true` | Configure `WithFinalize(false)` or `PURIFIER_FINALIZE=false` |
-| `purifier.ErrResourceLimit` | Input/output exceeded 1 MiB, nesting exceeded 128 levels, or DOM/collection counts exceeded bounds | Reject with HTTP 422; never fall back to rendering unsanitized input |
+| `purifier.ErrResourceLimit` | Input, output, nesting or traversal exceeded the configured [budget](security.md) | Reject with HTTP 422; never fall back to rendering unsanitized input |
 | `purifier.ErrUnstableFragment` | Sanitized HTML did not stabilize within 4 passes | Reject the malformed fragment rather than returning raw input |
 | `purifier.ErrHookRejected` | Application-supplied hook returned `ErrHookRejected` | Inspect the application hook logic |
 

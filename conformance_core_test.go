@@ -211,13 +211,13 @@ func runCoreCase(t *testing.T, c DirectiveMap) any {
 				}
 			}
 			var err error
-			policy, err = compilePolicy(editor.Directives(), cfg.definitions)
+			policy, err = compilePolicy(editor.Directives(), cfg.definitions, cfg.limits)
 			return err
 		})
 		if err != nil {
 			t.Fatal(err)
 		}
-		budget := maxBytes
+		budget := policy.limits.maxBytes
 		again, err := cleanValue(policy, out, cfg.ignoreNonStrings, 0, &budget)
 		if err != nil || !reflect.DeepEqual(out, again) {
 			t.Fatalf("hook output not stable: %#v => %#v (%v)", out, again, err)

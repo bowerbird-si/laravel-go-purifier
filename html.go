@@ -12,12 +12,12 @@ import (
 )
 
 const (
-	maxMarkup       = 8192
-	maxTagAttrs     = 128
-	maxTotalAttrs   = 8192
-	maxNodes        = 8192
-	maxPayloadBytes = 2 * maxBytes
-	maxPasses       = 4
+	maxMarkup     = 8192
+	maxTagAttrs   = 128
+	maxTotalAttrs = 8192
+	maxNodes      = 8192
+
+	maxPasses = 4
 )
 
 var (
@@ -48,7 +48,7 @@ func (p *Policy) Clean(input string) (string, error) {
 	if p == nil || !p.compiled {
 		return "", ErrMissingConfig
 	}
-	if len(input) > maxBytes {
+	if len(input) > p.limits.maxBytes {
 		return "", ErrResourceLimit
 	}
 	if !utf8.ValidString(input) {
@@ -81,14 +81,14 @@ type sanitizeVisit struct {
 }
 
 func sanitizeHTML(p *Policy, input string) (string, error) {
-	if !withinTokenBudget(input) {
+	if !p.limits.withinTokenBudget(input) {
 		return "", ErrResourceLimit
 	}
 	source, err := parseBody(input)
 	if err != nil {
 		return "", err
 	}
-	if !withinDOMBudget(source) {
+	if !p.limits.withinDOMBudget(source) {
 		return "", ErrResourceLimit
 	}
 	explicit := explicitElements(input, source)
@@ -152,11 +152,11 @@ func sanitizeHTML(p *Policy, input string) (string, error) {
 	}
 
 	if p.paragraph && p.permitsElement("p") {
-		if err := autoParagraph(root); err != nil {
+		if err := p.limits.autoParagraph(root); err != nil {
 			return "", err
 		}
 	}
-	return serializeHTML(root, p.bareVoid)
+	return p.limits.serializeHTML(root, p.bareVoid)
 }
 
 func parseBody(input string) ([]*html.Node, error) {
@@ -174,7 +174,7 @@ type domVisit struct {
 	depth int
 }
 
-func withinDOMBudget(root []*html.Node) bool {
+func (l ResourceLimits) withinDOMBudget(root []*html.Node) bool {
 	// Include the document, HTML root and fragment context used by the parser.
 	nodes, payload := 3, 0
 	var walk []domVisit
@@ -189,14 +189,14 @@ func withinDOMBudget(root []*html.Node) bool {
 		if node.Type == html.ElementNode && node.DataAtom == atom.Template && node.Namespace == "" {
 			nodes++ // HTML template contents have a separate fragment root.
 		}
-		if nodes > maxNodes || visit.depth > maxDepth || len(node.Attr) > maxTagAttrs {
+		if nodes > l.maxNodes || visit.depth > l.maxDepth || len(node.Attr) > l.maxTagAttrs {
 			return false
 		}
 		payload += len(node.Data)
 		for _, attr := range node.Attr {
 			payload += len(attr.Namespace) + len(attr.Key) + len(attr.Val)
 		}
-		if payload > maxPayloadBytes {
+		if payload > 2*l.maxBytes {
 			return false
 		}
 		for child := node.FirstChild; child != nil; child = child.NextSibling {
@@ -208,28 +208,28 @@ func withinDOMBudget(root []*html.Node) bool {
 
 // Check every potential opener, even within quotes, comments, and raw text.
 // Charge overlapping candidates to one scan budget.
-func withinTokenBudget(input string) bool {
-	if len(input) > maxBytes {
+func (l ResourceLimits) withinTokenBudget(input string) bool {
+	if len(input) > l.maxBytes {
 		return false
 	}
-	angles, attrsLeft, scanLeft := 0, maxTotalAttrs, 4*maxBytes
+	angles, attrsLeft, scanLeft := 0, l.maxTotalAttrs, 4*l.maxBytes
 	for i := 0; i < len(input); i++ {
 		if input[i] != '<' {
 			continue
 		}
 		angles++
-		if angles > maxMarkup {
+		if angles > l.maxMarkup {
 			return false
 		}
 		tail := strings.TrimPrefix(input[i+1:], "/")
-		if tail != "" && asciiLetter(tail[0]) && !withinTagBudget(tail, &attrsLeft, &scanLeft) {
+		if tail != "" && asciiLetter(tail[0]) && !l.withinTagBudget(tail, &attrsLeft, &scanLeft) {
 			return false
 		}
 	}
 	return true
 }
 
-func withinTagBudget(input string, attrsLeft, scanLeft *int) bool {
+func (l ResourceLimits) withinTagBudget(input string, attrsLeft, scanLeft *int) bool {
 	const (
 		tagName = iota
 		beforeAttr
@@ -264,7 +264,7 @@ func withinTagBudget(input string, attrsLeft, scanLeft *int) bool {
 				state = beforeValue
 			default:
 				attrs++
-				if attrs > maxTagAttrs || !debit(attrsLeft, 1) {
+				if attrs > l.maxTagAttrs || !debit(attrsLeft, 1) {
 					return false
 				}
 				state = attrName
@@ -523,10 +523,10 @@ func keepNonempty(node *cleanNode) bool {
 	return slices.ContainsFunc(node.children, meaningful)
 }
 
-func autoParagraph(root *cleanNode) error {
+func (l ResourceLimits) autoParagraph(root *cleanNode) error {
 	original := root.children
 	root.children = nil
-	nodesLeft := maxNodes
+	nodesLeft := l.maxNodes
 	chargeNode := func() error {
 		if !debit(&nodesLeft, 1) {
 			return ErrResourceLimit
@@ -642,7 +642,7 @@ func containsIframeEndTag(text string) bool {
 	return false
 }
 
-func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
+func (l ResourceLimits) serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 	type visit struct {
 		node    *cleanNode
 		closing bool
@@ -660,7 +660,7 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 		case node.tag == "":
 			for _, text := range node.text {
 				_, _ = escapeText.WriteString(&out, text)
-				if out.Len() > maxBytes {
+				if out.Len() > l.maxBytes {
 					return "", ErrResourceLimit
 				}
 			}
@@ -677,7 +677,7 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 				out.WriteString("=\"")
 				_, _ = escapeAttr.WriteString(&out, attr.Val)
 				out.WriteByte('"')
-				if out.Len() > maxBytes {
+				if out.Len() > l.maxBytes {
 					return "", ErrResourceLimit
 				}
 			}
@@ -695,7 +695,7 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 					}
 					for _, text := range child.text {
 						raw.WriteString(text)
-						if out.Len()+raw.Len() > maxBytes {
+						if out.Len()+raw.Len() > l.maxBytes {
 							return "", ErrResourceLimit
 						}
 					}
@@ -720,7 +720,7 @@ func serializeHTML(root *cleanNode, bareVoid bool) (string, error) {
 				}
 			}
 		}
-		if out.Len() > maxBytes {
+		if out.Len() > l.maxBytes {
 			return "", ErrResourceLimit
 		}
 	}
